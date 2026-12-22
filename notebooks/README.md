@@ -32,7 +32,7 @@ Collects catalog data from the TMDB API for all provider-market combinations.
 - Handles pagination (up to 500 pages per query)
 - Applies rate limiting to respect TMDB API quotas
 
-**Output:** `data/raw/` — one Parquet file per provider/market/media_type combination
+**Output:** `data/raw/` — discovery snapshot, title metadata and provider lookup Parquet files
 
 ---
 
@@ -45,7 +45,7 @@ Transforms raw API responses into a normalized, deduplicated dataset.
 **Logic:**
 - Flattens nested JSON fields (genres, origin countries, production companies)
 - Normalizes provider names to canonical form (e.g. `"amazon_prime"` → `"Amazon Prime Video"`)
-- Deduplicates titles by `(tmdb_id, media_type)` and availability by `(tmdb_id, media_type, provider_id, country)`; provider IDs are then mapped to a canonical name, which leaves duplicate rows for Paramount Plus US
+- Deduplicates titles by `(tmdb_id, media_type)` and availability by `(tmdb_id, media_type, provider_id, country)`, then maps provider IDs to canonical names. Several IDs can map to one name, so notebook 03 deduplicates again at the mart grain
 - Standardizes origin country codes to ISO 3166-1 alpha-2
 - Assigns recency buckets:
   - `Recent` — release year ≥ 2021
@@ -68,7 +68,7 @@ Builds the three analytical tables used by the Power BI dashboard.
 **Output tables:**
 
 ### provider_catalog_mart
-Title-level grain: one row per `(tmdb_id, canonical_provider, country)`.
+One row per `(canonical_provider, country, media_type, tmdb_id)`. The notebook stops if rows sharing this key carry different values, and asserts that the key is unique.
 
 | Column | Type | Description |
 |---|---|---|
@@ -95,23 +95,24 @@ Provider × market grain: one row per `(canonical_provider, country)`.
 |---|---|---|
 | `canonical_provider` | str | Provider name |
 | `country` | str | Market |
-| `catalog_size` | int | Total titles |
+| `catalog_size` | int | Catalog entries (equals `unique_titles` at this grain) |
 | `unique_titles` | int | Deduplicated titles |
 | `recent_pct` | float | Share of Recent content |
+| `localization_index` | float | Local share among entries with a known origin |
 | `recency_intensity_score` | float | Vote-count weighted recency composite |
 | `genre_concentration_idx` | float | Herfindahl index on primary genre |
-| `intl_diversification_score` | float | Non-local % × log(distinct countries) |
-| `weighted_rating` | float | Avg quality-adjusted rating |
+| `intl_diversification_score` | float | Non-local share among known origins × `log1p(countries) / log1p(100)` |
+| `weighted_rating` | float | `vote_count`-weighted mean of `vote_average` per provider × market: `sum(vote_average × vote_count) / sum(vote_count)` |
 
 ### overlap_matrix
-Provider-pair grain: one row per `(country, provider_a, provider_b)`.
+Provider-pair grain: one row per `(country, provider_a, provider_b)`. Each pair is stored once (`provider_a <= provider_b`); self-pairs are included with Jaccard 1.
 
 | Column | Type | Description |
 |---|---|---|
 | `country` | str | Market |
 | `provider_a` | str | First provider |
 | `provider_b` | str | Second provider |
-| `intersection` | int | Shared titles (by tmdb_id) |
+| `intersection` | int | Shared titles, by `(media_type, tmdb_id)` |
 | `union` | int | Total unique titles across both |
 | `jaccard` | float | Jaccard similarity coefficient |
 | `titles_a` | int | Catalog size of provider_a |

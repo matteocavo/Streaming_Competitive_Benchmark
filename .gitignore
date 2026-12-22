@@ -228,4 +228,9 @@ TMDB_API_KEY
 # Power BI files (if you want to exclude them)
 # powerbi/
 
-
+# Power BI binaries and local working folders
+*.pbix
+*.pbip
+PowerBI/
+_phase*/
+_release*/

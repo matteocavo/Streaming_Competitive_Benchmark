@@ -4,7 +4,7 @@
   "source": "TMDB",
   "layer": "mart",
   "row_counts": {
-    "provider_catalog_mart": 127399,
+    "provider_catalog_mart": 126028,
     "provider_market_metrics": 27,
     "overlap_matrix": 68
   },
@@ -47,7 +47,8 @@
   "notes": [
     "Amazon Prime Video available only for US, GB, DE \u2014 TMDB does not map flatrate for IT, FR, ES, KR.",
     "Paramount Plus available only for US, GB, FR.",
-    "Jaccard similarity computed on tmdb_id sets per country.",
+    "Jaccard similarity computed on (media_type, tmdb_id) sets per country.",
+    "Catalog mart grain: one row per canonical_provider x country x media_type x tmdb_id.",
     "Recency Intensity Score: vote_count-weighted avg (Recent=3, Mid=2, Legacy=1).",
     "Genre Concentration Index: Herfindahl index on primary_genre shares.",
     "International Diversification Score: pct_non_local * log(distinct_countries) / log(100)."
